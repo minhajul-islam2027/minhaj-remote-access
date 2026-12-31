@@ -1,0 +1,342 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minhaj Remote Access</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+font-family:Arial,sans-serif;
+background:#eef3f9;color:#172b45;
+}
+header{
+background:#102b46;color:white;
+padding:25px 15px;text-align:center;
+}
+header h2{font-size:23px}
+header p{margin-top:8px;color:#cbd5e1}
+.container{padding:16px}
+.card{
+background:white;padding:18px;
+border-radius:14px;margin-bottom:15px;
+box-shadow:0 3px 12px #00000010;
+}
+.card h3{margin-bottom:12px}
+button{
+width:100%;padding:13px;border:0;
+border-radius:9px;background:#1265d5;
+color:white;font-size:15px;margin-top:10px;
+}
+.green{background:#15803d}
+.red{background:#dc2626}
+.gray{background:#64748b}
+input{
+width:100%;padding:13px;
+border:1px solid #cbd5e1;
+border-radius:8px;margin-top:10px;
+font-size:15px;
+}
+.status{color:#15803d;font-weight:bold}
+.device{
+padding:12px;background:#f1f5f9;
+border-radius:9px;margin-top:10px;
+}
+#message{margin-top:12px;line-height:1.5;overflow-wrap:anywhere}
+footer{text-align:center;padding:20px;color:#64748b}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Minhaj Remote Access</h2>
+<p>Universal Remote Support System</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Account Login</h3>
+
+<input id="email" type="email"
+placeholder="Enter your email">
+
+<input id="password" type="password"
+placeholder="Enter password (minimum 6 characters)">
+
+<button onclick="registerUser()">Create Account</button>
+<button class="green" onclick="loginUser()">Login</button>
+<button class="gray" onclick="logoutUser()">Logout</button>
+
+<p id="message">Please login or create an account.</p>
+</div>
+
+<div class="card">
+<h3>My Device</h3>
+<p class="status" id="deviceStatus">● Not Logged In</p>
+<p id="myDevice" style="margin-top:10px"></p>
+</div>
+
+<div class="card">
+<h3>Invitation Link</h3>
+<p>Invitation system is not activated yet.</p>
+<input id="inviteLink" readonly placeholder="Not activated yet">
+<button onclick="createInvite()">Create Invitation Link</button>
+</div>
+
+<div class="card">
+<h3>Connection Requests</h3>
+<div id="requests">
+<p>No new requests.</p>
+</div>
+</div>
+
+<div class="card">
+<h3>My Connected Devices</h3>
+<div id="devices">
+<p>No devices connected yet.</p>
+</div>
+</div>
+
+<div class="card">
+<h3>Remote Support</h3>
+<button onclick="screenShare()">Screen Sharing</button>
+<button onclick="fileTransfer()">File Transfer</button>
+<button onclick="deviceInfo()">Device Information</button>
+</div>
+
+<div class="card">
+<h3>Security Settings</h3>
+<p>Connection requires user permission.</p>
+<button class="red" onclick="disconnect()">Disconnect All Devices</button>
+</div>
+
+</div>
+
+<footer>Minhaj Remote Access © 2026</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+<script>
+
+const firebaseConfig = {
+apiKey: "AIzaSyB1KWXzcTFfGnwOelpaZJUIwPJPBat2v7k",
+authDomain: "minhaj-remote-access.firebaseapp.com",
+databaseURL: "https://minhaj-remote-access-default-rtdb.asia-southeast1.firebasedatabase.app",
+projectId: "minhaj-remote-access",
+storageBucket: "minhaj-remote-access.firebasestorage.app",
+messagingSenderId: "488148129904",
+appId: "1:488148129904:web:17054b4917f2407144bcb5"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const database = firebase.database();
+
+const deviceId =
+localStorage.getItem("minhaj_device_id") ||
+("MRA-" + Math.random().toString(36).substring(2,10).toUpperCase());
+
+localStorage.setItem("minhaj_device_id",deviceId);
+
+document.getElementById("myDevice").textContent =
+"Device ID: " + deviceId;
+
+function showMessage(text,color){
+const el=document.getElementById("message");
+el.textContent=text;
+el.style.color=color || "#172b45";
+}
+
+function getCredentials(){
+
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+
+if(!email || !password){
+showMessage("Please enter email and password.","red");
+return null;
+}
+
+if(password.length<6){
+showMessage("Password must be at least 6 characters.","red");
+return null;
+}
+
+return {email,password};
+}
+
+async function registerUser(){
+
+const data=getCredentials();
+if(!data)return;
+
+try{
+
+await auth.createUserWithEmailAndPassword(
+data.email,data.password
+);
+
+showMessage("Account created successfully!","green");
+
+}catch(error){
+
+showMessage(error.message,"red");
+
+}
+}
+
+async function loginUser(){
+
+const data=getCredentials();
+if(!data)return;
+
+try{
+
+await auth.signInWithEmailAndPassword(
+data.email,data.password
+);
+
+showMessage("Login successful!","green");
+
+}catch(error){
+
+showMessage(error.message,"red");
+
+}
+}
+
+async function logoutUser(){
+
+try{
+
+await auth.signOut();
+showMessage("You are logged out.","green");
+
+}catch(error){
+
+showMessage(error.message,"red");
+
+}
+}
+
+/* SAVE DEVICE INFORMATION TO FIREBASE */
+
+auth.onAuthStateChanged(async user=>{
+
+if(user){
+
+document.getElementById("deviceStatus").textContent =
+"● Logged In";
+
+document.getElementById("myDevice").textContent =
+"Device ID: "+deviceId+
+" | Account: "+user.email;
+
+showMessage("Logged in as "+user.email,"green");
+
+try{
+
+await database.ref(
+"users/"+user.uid+"/devices/"+deviceId
+).set({
+
+deviceId: deviceId,
+email: user.email,
+browser: navigator.userAgent,
+status: "online",
+lastSeen: firebase.database.ServerValue.TIMESTAMP
+
+});
+
+showMessage("Device saved successfully!","green");
+
+}catch(error){
+
+showMessage("Database Error: "+error.message,"red");
+
+}
+
+}else{
+
+document.getElementById("deviceStatus").textContent =
+"● Not Logged In";
+
+document.getElementById("myDevice").textContent =
+"Device ID: "+deviceId;
+
+}
+
+});
+
+function createInvite(){
+
+if(!auth.currentUser){
+alert("Please login first.");
+return;
+}
+
+alert("Invitation system is not activated yet.");
+
+}
+
+function screenShare(){
+
+alert("Screen sharing is not connected yet.");
+
+}
+
+function fileTransfer(){
+
+alert("File transfer is not connected yet.");
+
+}
+
+function deviceInfo(){
+
+alert(
+"Device ID: "+deviceId+
+"\nBrowser: "+navigator.userAgent
+);
+
+}
+
+async function disconnect(){
+
+if(!auth.currentUser){
+alert("Please login first.");
+return;
+}
+
+if(confirm("Remove this device from your account?")){
+
+try{
+
+await database.ref(
+"users/"+auth.currentUser.uid+"/devices/"+deviceId
+).remove();
+
+document.getElementById("devices").innerHTML =
+"<p>No devices connected yet.</p>";
+
+showMessage("This device record was removed.","green");
+
+}catch(error){
+
+showMessage("Error: "+error.message,"red");
+
+}
+
+}
+
+}
+
+</script>
+</body>
+</html>
