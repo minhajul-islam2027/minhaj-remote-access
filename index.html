@@ -3,52 +3,26 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minhaj Remote Access</title>
-
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{
-font-family:Arial,sans-serif;
-background:#eef3f9;color:#172b45;
-}
-header{
-background:#102b46;color:white;
-padding:25px 15px;text-align:center;
-}
-header h2{font-size:23px}
-header p{margin-top:8px;color:#cbd5e1}
-.container{padding:16px}
-.card{
-background:white;padding:18px;
-border-radius:14px;margin-bottom:15px;
-box-shadow:0 3px 12px #00000010;
-}
-.card h3{margin-bottom:12px}
-button{
-width:100%;padding:13px;border:0;
-border-radius:9px;background:#1265d5;
-color:white;font-size:15px;margin-top:10px;
-}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#eef3f9;color:#172b45}
+header{background:#102b46;color:white;text-align:center;padding:22px}
+.container{padding:15px}
+.card{background:white;padding:17px;border-radius:12px;margin-bottom:15px;box-shadow:0 3px 12px #0001}
+h3{margin-top:0}
+button{width:100%;padding:13px;border:0;border-radius:8px;background:#1265d5;color:white;margin-top:9px;font-size:15px}
 .green{background:#15803d}
 .red{background:#dc2626}
 .gray{background:#64748b}
-input{
-width:100%;padding:13px;
-border:1px solid #cbd5e1;
-border-radius:8px;margin-top:10px;
-font-size:15px;
-}
+input{width:100%;padding:12px;margin-top:9px;border:1px solid #cbd5e1;border-radius:8px}
+.item{padding:12px;background:#f1f5f9;border-radius:8px;margin-top:10px;overflow-wrap:anywhere}
 .status{color:#15803d;font-weight:bold}
-.device{
-padding:12px;background:#f1f5f9;
-border-radius:9px;margin-top:10px;
-}
-#message{margin-top:12px;line-height:1.5;overflow-wrap:anywhere}
+#guestCard{display:none}
 footer{text-align:center;padding:20px;color:#64748b}
 </style>
 </head>
-
 <body>
 
 <header>
@@ -60,45 +34,44 @@ footer{text-align:center;padding:20px;color:#64748b}
 
 <div class="card">
 <h3>Account Login</h3>
-
-<input id="email" type="email"
-placeholder="Enter your email">
-
-<input id="password" type="password"
-placeholder="Enter password (minimum 6 characters)">
-
+<input id="email" type="email" placeholder="Your Email">
+<input id="password" type="password" placeholder="Password">
 <button onclick="registerUser()">Create Account</button>
 <button class="green" onclick="loginUser()">Login</button>
 <button class="gray" onclick="logoutUser()">Logout</button>
-
-<p id="message">Please login or create an account.</p>
+<p id="message">Please login.</p>
 </div>
 
 <div class="card">
 <h3>My Device</h3>
-<p class="status" id="deviceStatus">● Not Logged In</p>
-<p id="myDevice" style="margin-top:10px"></p>
+<p class="status" id="deviceStatus">Not Logged In</p>
+<p id="myDevice"></p>
 </div>
 
-<div class="card">
+<div class="card" id="guestCard">
+<h3>Remote Support Invitation</h3>
+<p id="guestMessage">Checking invitation...</p>
+<button class="green" id="allowButton" onclick="sendRequest()" disabled>Allow Connection</button>
+<p id="guestStatus"></p>
+</div>
+
+<div class="card" id="ownerInviteCard">
 <h3>Invitation Link</h3>
-<p>Invitation system is not activated yet.</p>
-<input id="inviteLink" readonly placeholder="Not activated yet">
+<p>Create a link and send it through WhatsApp or Messenger.</p>
+<input id="inviteLink" readonly placeholder="No invitation created">
 <button onclick="createInvite()">Create Invitation Link</button>
+<button class="green" onclick="copyInvite()">Copy Link</button>
+<button class="gray" onclick="shareInvite()">Share Link</button>
 </div>
 
-<div class="card">
+<div class="card" id="requestsCard">
 <h3>Connection Requests</h3>
-<div id="requests">
-<p>No new requests.</p>
-</div>
+<div id="requests">No new requests.</div>
 </div>
 
 <div class="card">
 <h3>My Connected Devices</h3>
-<div id="devices">
-<p>No devices connected yet.</p>
-</div>
+<div id="devices">No approved devices.</div>
 </div>
 
 <div class="card">
@@ -110,8 +83,8 @@ placeholder="Enter password (minimum 6 characters)">
 
 <div class="card">
 <h3>Security Settings</h3>
-<p>Connection requires user permission.</p>
-<button class="red" onclick="disconnect()">Disconnect All Devices</button>
+<p>Remote support requires the other person's permission.</p>
+<button class="red" onclick="disconnect()">Disconnect This Device</button>
 </div>
 
 </div>
@@ -123,7 +96,6 @@ placeholder="Enter password (minimum 6 characters)">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
 <script>
-
 const firebaseConfig = {
 apiKey: "AIzaSyB1KWXzcTFfGnwOelpaZJUIwPJPBat2v7k",
 authDomain: "minhaj-remote-access.firebaseapp.com",
@@ -135,208 +107,291 @@ appId: "1:488148129904:web:17054b4917f2407144bcb5"
 };
 
 firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const db=firebase.database();
 
-const auth = firebase.auth();
-const database = firebase.database();
-
-const deviceId =
-localStorage.getItem("minhaj_device_id") ||
-("MRA-" + Math.random().toString(36).substring(2,10).toUpperCase());
+const deviceId=localStorage.getItem("minhaj_device_id") ||
+"MRA-"+Math.random().toString(36).substring(2,10).toUpperCase();
 
 localStorage.setItem("minhaj_device_id",deviceId);
 
-document.getElementById("myDevice").textContent =
-"Device ID: " + deviceId;
+const token=new URLSearchParams(location.search).get("invite");
+let currentInvite=null;
+let ownerRef=null;
+let requestRef=null;
 
-function showMessage(text,color){
-const el=document.getElementById("message");
-el.textContent=text;
-el.style.color=color || "#172b45";
+const $=id=>document.getElementById(id);
+
+function msg(text,color){
+$("message").textContent=text;
+$("message").style.color=color||"#172b45";
 }
 
-function getCredentials(){
-
-const email=document.getElementById("email").value.trim();
-const password=document.getElementById("password").value;
-
-if(!email || !password){
-showMessage("Please enter email and password.","red");
+function credentials(){
+const email=$("email").value.trim();
+const password=$("password").value;
+if(!email||password.length<6){
+msg("Enter email and password. Password must be at least 6 characters.","red");
 return null;
 }
-
-if(password.length<6){
-showMessage("Password must be at least 6 characters.","red");
-return null;
-}
-
 return {email,password};
 }
 
 async function registerUser(){
-
-const data=getCredentials();
-if(!data)return;
-
+const d=credentials();if(!d)return;
 try{
-
-await auth.createUserWithEmailAndPassword(
-data.email,data.password
-);
-
-showMessage("Account created successfully!","green");
-
-}catch(error){
-
-showMessage(error.message,"red");
-
-}
+await auth.createUserWithEmailAndPassword(d.email,d.password);
+msg("Account created successfully!","green");
+}catch(e){msg(e.message,"red");}
 }
 
 async function loginUser(){
-
-const data=getCredentials();
-if(!data)return;
-
+const d=credentials();if(!d)return;
 try{
-
-await auth.signInWithEmailAndPassword(
-data.email,data.password
-);
-
-showMessage("Login successful!","green");
-
-}catch(error){
-
-showMessage(error.message,"red");
-
-}
+await auth.signInWithEmailAndPassword(d.email,d.password);
+msg("Login successful!","green");
+}catch(e){msg(e.message,"red");}
 }
 
 async function logoutUser(){
-
 try{
-
 await auth.signOut();
-showMessage("You are logged out.","green");
-
-}catch(error){
-
-showMessage(error.message,"red");
-
-}
+msg("Logged out.","green");
+}catch(e){msg(e.message,"red");}
 }
 
-/* SAVE DEVICE INFORMATION TO FIREBASE */
-
-auth.onAuthStateChanged(async user=>{
-
-if(user){
-
-document.getElementById("deviceStatus").textContent =
-"● Logged In";
-
-document.getElementById("myDevice").textContent =
-"Device ID: "+deviceId+
-" | Account: "+user.email;
-
-showMessage("Logged in as "+user.email,"green");
-
-try{
-
-await database.ref(
-"users/"+user.uid+"/devices/"+deviceId
-).set({
-
-deviceId: deviceId,
-email: user.email,
-browser: navigator.userAgent,
-status: "online",
-lastSeen: firebase.database.ServerValue.TIMESTAMP
-
-});
-
-showMessage("Device saved successfully!","green");
-
-}catch(error){
-
-showMessage("Database Error: "+error.message,"red");
-
+function newToken(){
+const bytes=new Uint8Array(24);
+crypto.getRandomValues(bytes);
+return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
 }
 
-}else{
-
-document.getElementById("deviceStatus").textContent =
-"● Not Logged In";
-
-document.getElementById("myDevice").textContent =
-"Device ID: "+deviceId;
-
-}
-
-});
-
-function createInvite(){
-
-if(!auth.currentUser){
-alert("Please login first.");
+async function createInvite(){
+const user=auth.currentUser;
+if(!user||user.isAnonymous){
+alert("Please login with your owner account first.");
 return;
 }
+try{
+const t=newToken();
+const expires=Date.now()+24*60*60*1000;
+await db.ref("invites/"+t).set({
+ownerUid:user.uid,
+ownerEmail:user.email,
+active:true,
+createdAt:firebase.database.ServerValue.TIMESTAMP,
+expiresAt:expires
+});
+localStorage.setItem("mra_active_invite",t);
+const url=new URL(location.href);
+url.search="";
+url.searchParams.set("invite",t);
+$("inviteLink").value=url.href;
+listenRequests(t);
+alert("Invitation link created. Valid for 24 hours.");
+}catch(e){alert("Invitation error: "+e.message);}
+}
 
-alert("Invitation system is not activated yet.");
+async function copyInvite(){
+const link=$("inviteLink").value;
+if(!link){alert("Create an invitation first.");return;}
+try{
+await navigator.clipboard.writeText(link);
+alert("Link copied!");
+}catch(e){
+$("inviteLink").select();
+alert("Select and copy the link manually.");
+}
+}
 
+async function shareInvite(){
+const link=$("inviteLink").value;
+if(!link){alert("Create an invitation first.");return;}
+if(navigator.share){
+try{await navigator.share({title:"Minhaj Remote Access",url:link});}
+catch(e){}
+}else{copyInvite();}
+}
+
+function listenRequests(t){
+if(ownerRef)ownerRef.off();
+ownerRef=db.ref("inviteRequests/"+t);
+ownerRef.on("value",snap=>{
+const box=$("requests");
+const devices=$("devices");
+box.replaceChildren();
+devices.replaceChildren();
+let found=false,approved=false;
+snap.forEach(child=>{
+found=true;
+const r=child.val()||{};
+const item=document.createElement("div");
+item.className="item";
+const p=document.createElement("p");
+p.textContent="Email: "+(r.email||"Guest")+
+" | Device: "+(r.deviceId||"Unknown")+
+" | Status: "+(r.status||"pending");
+item.appendChild(p);
+
+if(r.status==="pending"){
+const yes=document.createElement("button");
+yes.className="green";
+yes.textContent="Accept";
+yes.onclick=()=>answerRequest(t,child.key,"accepted");
+const no=document.createElement("button");
+no.className="red";
+no.textContent="Reject";
+no.onclick=()=>answerRequest(t,child.key,"rejected");
+item.append(yes,no);
+}
+box.appendChild(item);
+
+if(r.status==="accepted"){
+approved=true;
+const d=document.createElement("div");
+d.className="item";
+d.textContent=(r.email||"Guest")+" — Approved";
+devices.appendChild(d);
+}
+});
+if(!found)box.textContent="No new requests.";
+if(!approved)devices.textContent="No approved devices.";
+});
+}
+
+async function answerRequest(t,id,status){
+try{
+await db.ref("inviteRequests/"+t+"/"+id).update({
+status:status,
+respondedAt:firebase.database.ServerValue.TIMESTAMP
+});
+alert(status==="accepted"?"Connection request accepted.":"Request rejected.");
+}catch(e){alert("Error: "+e.message);}
+}
+
+async function loadInvitation(user){
+$("guestCard").style.display="block";
+$("ownerInviteCard").style.display="none";
+$("requestsCard").style.display="none";
+
+try{
+const snap=await db.ref("invites/"+token).once("value");
+currentInvite=snap.val();
+
+if(!currentInvite||currentInvite.active!==true||
+!currentInvite.expiresAt||currentInvite.expiresAt<Date.now()){
+$("guestMessage").textContent="Invitation is invalid or expired.";
+return;
+}
+if(currentInvite.ownerUid===user.uid){
+$("guestMessage").textContent="This is your own invitation.";
+return;
+}
+$("guestMessage").textContent=
+"Invitation from "+(currentInvite.ownerEmail||"device owner")+
+". Press Allow Connection only if you agree.";
+$("allowButton").disabled=false;
+}catch(e){
+$("guestMessage").textContent="Could not load invitation: "+e.message;
+}
+}
+
+async function sendRequest(){
+const user=auth.currentUser;
+if(!user||!currentInvite){alert("Invitation or login is missing.");return;}
+if(!confirm("Do you agree to send a connection request to the invitation owner?"))return;
+
+try{
+const ref=db.ref("inviteRequests/"+token).push();
+await ref.set({
+requesterUid:user.uid,
+email:user.isAnonymous?"Guest":user.email,
+deviceId:deviceId,
+status:"pending",
+createdAt:firebase.database.ServerValue.TIMESTAMP
+});
+$("allowButton").disabled=true;
+$("guestStatus").textContent="Request sent. Waiting for owner approval.";
+
+if(requestRef)requestRef.off();
+requestRef=ref;
+requestRef.on("value",snap=>{
+const r=snap.val();
+if(r){
+$("guestStatus").textContent="Request status: "+r.status;
+}
+});
+}catch(e){alert("Request error: "+e.message);}
 }
 
 function screenShare(){
-
-alert("Screen sharing is not connected yet.");
-
+alert("Screen sharing is not implemented yet. Browser/device screen-sharing permission will be required.");
 }
 
 function fileTransfer(){
-
-alert("File transfer is not connected yet.");
-
+alert("File transfer is not implemented yet.");
 }
 
 function deviceInfo(){
-
-alert(
-"Device ID: "+deviceId+
-"\nBrowser: "+navigator.userAgent
-);
-
+alert("Device ID: "+deviceId+"\nBrowser: "+navigator.userAgent);
 }
 
 async function disconnect(){
+const user=auth.currentUser;
+if(!user){alert("Please login first.");return;}
+if(!confirm("Remove this device record?"))return;
+try{
+await db.ref("users/"+user.uid+"/devices/"+deviceId).remove();
+alert("Device record removed.");
+}catch(e){alert(e.message);}
+}
 
-if(!auth.currentUser){
-alert("Please login first.");
+auth.onAuthStateChanged(async user=>{
+if(token){
+$("guestCard").style.display="block";
+$("ownerInviteCard").style.display="none";
+$("requestsCard").style.display="none";
+
+if(!user){
+try{
+await auth.signInAnonymously();
+}catch(e){
+$("guestMessage").textContent=
+"Guest login failed: "+e.message+
+". Anonymous Authentication may need enabling in Firebase.";
+}
+return;
+}
+await loadInvitation(user);
 return;
 }
 
-if(confirm("Remove this device from your account?")){
+if(user){
+$("deviceStatus").textContent="● Logged In";
+$("myDevice").textContent="Device ID: "+deviceId+
+" | Account: "+(user.email||"Guest");
 
+if(!user.isAnonymous){
 try{
-
-await database.ref(
-"users/"+auth.currentUser.uid+"/devices/"+deviceId
-).remove();
-
-document.getElementById("devices").innerHTML =
-"<p>No devices connected yet.</p>";
-
-showMessage("This device record was removed.","green");
-
-}catch(error){
-
-showMessage("Error: "+error.message,"red");
-
+await db.ref("users/"+user.uid+"/devices/"+deviceId).set({
+deviceId:deviceId,
+email:user.email,
+browser:navigator.userAgent,
+status:"online",
+lastSeen:firebase.database.ServerValue.TIMESTAMP
+});
+msg("Device saved successfully!","green");
+}catch(e){msg("Database Error: "+e.message,"red");}
+const saved=localStorage.getItem("mra_active_invite");
+if(saved)listenRequests(saved);
+}else{
+msg("Temporary guest session.","green");
 }
-
+}else{
+$("deviceStatus").textContent="● Not Logged In";
+$("myDevice").textContent="Device ID: "+deviceId;
 }
-
-}
-
+});
 </script>
 </body>
 </html>
